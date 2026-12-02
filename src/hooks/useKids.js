@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect } from "react";
 
 // Store
 import useKidsStore from "@/store/useKidsStore";
+import useLibraryStore from "@/store/useLibraryStore";
 import useProfileStore from "@/store/useProfileStore";
 
 // Utils
@@ -25,6 +26,7 @@ export const useGrownUp = (name) => grownUpProps(useKids(), name);
 // nothing is saved.
 const useKidsShell = () => {
   const state = useProfileStore((s) => s.state);
+  const libraryLoaded = useLibraryStore((s) => s.loaded);
   const { lock, load, remember, resume, relock, forget } = useKidsStore();
   const mode = useKids();
 
@@ -38,6 +40,11 @@ const useKidsShell = () => {
     // every connection sends its profiles first: that's when the server can take the rest of an open lock
     if (state.current?.kid === true && state.parentLock === true) resume(state.current.id);
   }, [state]);
+
+  // the server sends `profiles` before it answers `library`: the library loaded and still no profiles means they're off, so a saved lock is stale
+  useEffect(() => {
+    if (!state && libraryLoaded) forget();
+  }, [state, libraryLoaded]);
 
   useEffect(() => {
     if (mode !== "unlocked") return;
