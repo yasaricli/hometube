@@ -95,6 +95,8 @@ All three variables are required; the app exits with `missing env X` if one is a
 | `MONGODB_URI` | `mongodb://localhost:27017/hometube` |
 | `PORT`        | `3100`                               |
 | `MEDIA_DIR`   | `./media`                            |
+| `HOMETUBE_PROFILES` | `1` (optional: everyone at home gets their own videos, categories and follows; the cleanup rules stay off while it's on) |
+| `HOMETUBE_KIDS` | `1` (optional, with `HOMETUBE_PROFILES`: a profile marked as a kids profile in Settings watches without adding, deleting or changing settings; a grown-up opens it on one device for 15 minutes with the parent lock in its profile menu) |
 
 ## Local development
 

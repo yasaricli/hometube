@@ -3,6 +3,7 @@ import Link from "next/link";
 
 // Hooks
 import useStorage from "@/hooks/useStorage";
+import { CLEANUP_NOTE, ProfileShare } from "./Profiles";
 
 // Utils
 import { fmtBytes } from "@/utils/shortcuts";
@@ -40,6 +41,7 @@ const Storage = ({ settings, save }) => {
               HomeTube uses <b className={Styles.inline}>{fmtBytes(storage.used)}</b>
               {!!storage.total && ` · ${fmtBytes(storage.free)} free of ${fmtBytes(storage.total)}`}
             </p>
+            <ProfileShare mine={storage.mine} />
             {!!storage.total && (
               <>
                 <div className={Styles.disk} role="img" aria-label={`${fmtBytes(storage.used)} used by HomeTube, ${fmtBytes(storage.free)} free`}>
@@ -74,12 +76,13 @@ const Storage = ({ settings, save }) => {
       <section className={Styles.card}>
         <h2>Cleanup</h2>
         <p>Deletes old videos on its own to make room. It runs every hour, so there's time to change your mind after picking a rule.</p>
+        {settings.cleanupLocked && <p className={Styles.note}>{CLEANUP_NOTE}</p>}
         <label className={Styles.row}>
           <span>
             <b>Delete watched videos</b>
             <small>Counted from the last time a video was played.</small>
           </span>
-          <select value={settings.deleteWatchedDays} onChange={(e) => save({ deleteWatchedDays: Number(e.target.value) })}>
+          <select value={settings.deleteWatchedDays} disabled={settings.cleanupLocked} onChange={(e) => save({ deleteWatchedDays: Number(e.target.value) })}>
             {DELETE_DAYS.map(([days, label]) => (
               <option key={days} value={days}>
                 {label}
@@ -92,7 +95,7 @@ const Storage = ({ settings, save }) => {
             <b>Videos kept per channel</b>
             <small>Only each channel's newest videos stay, and as many of its newest Shorts.</small>
           </span>
-          <select value={settings.keepPerChannel} onChange={(e) => save({ keepPerChannel: Number(e.target.value) })}>
+          <select value={settings.keepPerChannel} disabled={settings.cleanupLocked} onChange={(e) => save({ keepPerChannel: Number(e.target.value) })}>
             {KEEP_COUNTS.map((n) => (
               <option key={n} value={n}>
                 {n ? `Newest ${n}` : "All"}

@@ -3,9 +3,13 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Delete,
   Download,
   ExternalLink,
   House,
+  Info,
+  Lock,
+  LockOpen,
   Menu,
   Pause,
   Play,
@@ -46,6 +50,10 @@ const ICONS = {
   sliders: SlidersHorizontal,
   // filled logo: skip the stroke width the Lucide icons get
   github: ({ size }) => <SiGithub size={size} aria-hidden="true" />,
+  lock: Lock,
+  unlock: LockOpen,
+  backspace: Delete,
+  info: Info,
 };
 
 const Icon = ({ name, size = 24 }) => {
