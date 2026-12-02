@@ -95,6 +95,7 @@ All three variables are required; the app exits with `missing env X` if one is a
 | `MONGODB_URI` | `mongodb://localhost:27017/hometube` |
 | `PORT`        | `3100`                               |
 | `MEDIA_DIR`   | `./media`                            |
+| `HOMETUBE_PROFILES` | `1` (optional: everyone at home gets their own videos, categories and follows; the cleanup rules stay off while it's on) |
 
 ## Local development
 
