@@ -166,8 +166,9 @@ async function addChannelShorts({ url, category }) {
   );
   if (!channel.avatar) avatarQueue.push(channel);
   const res = await queueUploads(channel, listed.videos, { category, shorts: true });
-  if (!res.ids.length) return { error: "All of this channel's Shorts are already in your library." };
-  return res;
+  // channel: so profiles (lib/profileGate.js) can give a profile the Shorts another one saved
+  if (!res.ids.length) return { error: "All of this channel's Shorts are already in your library.", channel: String(channel._id) };
+  return { ...res, channel: String(channel._id) };
 }
 
 // Adds the uploads that aren't saved yet to the queue; details are read when each one's turn comes.
