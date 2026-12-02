@@ -18,6 +18,7 @@ import {
   savedProfile,
   showGate,
 } from "./profile.js";
+import { LOCK, dropLock, grownUpProps, kidsMode, lockLeft, minutesLeft, question, readLock, saveLock, unlockedUntil } from "./kids.js";
 
 // a localStorage stand-in that counts writes
 const memory = () => {
@@ -143,5 +144,83 @@ assert.ok(!isBack({ key: "Backspace", keyCode: 8 }));
 assert.equal(plural(1, "Move {n} video", "Move {n} videos"), "Move 1 video");
 assert.equal(plural(197, "Move {n} video", "Move {n} videos"), "Move 197 videos");
 assert.equal(plural(0, "{n} video", "{n} videos"), "0 videos");
+
+// ---- kids profiles (utils/kids.js)
+const MIN = 60 * 1000;
+const NOW = 1_800_000_000_000;
+const kid = { current: { id: "k", name: "Kiddo", color: 32, kid: true }, list: [], parentLock: true };
+const grown = { current: { id: "a", name: "Alice", color: 200, kid: false }, list: [] };
+const open = { profile: "k", until: NOW + 14 * MIN };
+
+// the mode: off without a boolean mark (kids profiles off), and while nothing says this device is a kids profile
+assert.equal(kidsMode(null, null, NOW, ""), "");
+assert.equal(kidsMode({ current: { id: "a", name: "Alice", color: 200 }, list: [] }, open, NOW, "a"), "");
+assert.equal(kidsMode({ current: null, list: [] }, null, NOW, ""), "");
+assert.equal(kidsMode(grown, null, NOW, "a"), "grownup");
+assert.equal(kidsMode(kid, null, NOW, "k"), "locked");
+assert.equal(kidsMode(kid, open, NOW, "k"), "unlocked");
+assert.equal(kidsMode(kid, { profile: "k", until: 0 }, NOW, "k"), "locked");
+// an open lock is this profile's only, ends on time and never runs past LOCK.minutes
+assert.equal(kidsMode(kid, { profile: "other", until: NOW + MIN }, NOW, "k"), "locked");
+assert.equal(kidsMode(kid, { profile: "k", until: NOW }, NOW, "k"), "locked");
+assert.equal(kidsMode(kid, { profile: "k", until: NOW + LOCK.minutes * MIN + 1 }, NOW, "k"), "locked");
+assert.equal(lockLeft(open, "k", NOW), 14 * MIN);
+assert.equal(lockLeft(open, "k", NOW + 14 * MIN), 0);
+assert.equal(lockLeft(null, "k", NOW), 0);
+// a server that doesn't offer the parent lock (an older one) keeps a kids profile locked, whatever is saved
+assert.equal(kidsMode({ ...kid, parentLock: undefined }, open, NOW, "k"), "locked");
+assert.equal(kidsMode({ ...grown, parentLock: undefined }, null, NOW, "a"), "grownup");
+// before the server's profiles come: the kids profile this device remembers stays as it was
+assert.equal(kidsMode(null, { profile: "k", until: 0 }, NOW, "k"), "locked");
+assert.equal(kidsMode(null, open, NOW, "k"), "unlocked");
+assert.equal(kidsMode(null, open, NOW, "a"), "");
+
+// the server's until on this device's clock: as it is when the clocks agree, else counted from when it was asked
+const ASKED = LOCK.minutes * MIN;
+assert.equal(unlockedUntil(NOW + ASKED - 40, NOW - 40, ASKED, NOW), NOW + ASKED - 40);
+assert.equal(unlockedUntil(NOW + 2000, NOW, 2000, NOW + 5), NOW + 2000);
+assert.equal(unlockedUntil(NOW - 60 * MIN, NOW - 40, ASKED, NOW), NOW - 40 + ASKED);
+assert.equal(unlockedUntil(NOW + 60 * MIN, NOW - 40, ASKED, NOW), NOW - 40 + ASKED);
+for (const until of [0, undefined, null, "soon", -5]) assert.equal(unlockedUntil(until, NOW, ASKED, NOW), 0, String(until));
+assert.ok(lockLeft({ profile: "k", until: unlockedUntil(NOW + 60 * MIN, NOW, ASKED, NOW) }, "k", NOW) <= ASKED);
+
+// a hidden control's props: nothing locked, a marker with kids profiles on, nothing extra without them
+assert.equal(grownUpProps("locked", "add"), null);
+assert.deepEqual(grownUpProps("unlocked", "add"), { "data-grownup": "add" });
+assert.deepEqual(grownUpProps("grownup", "delete"), { "data-grownup": "delete" });
+assert.deepEqual(grownUpProps("", "add"), {});
+
+// minutes as the top bar shows them
+assert.equal(minutesLeft(15 * MIN), 15);
+assert.equal(minutesLeft(14 * MIN + 1), 15);
+assert.equal(minutesLeft(20 * 1000), 1);
+assert.equal(minutesLeft(0), 1);
+
+// the question: two two-digit numbers, a two-digit sum, no carrying, whatever the dice say
+for (const r of [0, 0.25, 0.5, 0.75, 0.999999]) {
+  const q = question(() => r);
+  assert.ok(q.a >= 10 && q.a <= 99 && q.b >= 10 && q.b <= 99, `${q.a} + ${q.b}`);
+  assert.equal(q.sum, q.a + q.b);
+  assert.ok(q.sum >= 10 && q.sum <= 99, `${q.sum}`);
+  assert.ok((q.a % 10) + (q.b % 10) <= 9, `${q.a} + ${q.b} carries`);
+}
+
+// the lock on this device: saved as { profile, until }, read back, dropped; broken storage never throws
+assert.equal(LOCK.key, "hometube:parent-lock");
+const device = memory();
+assert.equal(readLock(device), null);
+saveLock({ profile: "k", until: NOW }, device);
+assert.deepEqual(readLock(device), { profile: "k", until: NOW });
+device.setItem(LOCK.key, "not json");
+assert.equal(readLock(device), null);
+dropLock(device);
+assert.equal(device.length, 0);
+const quiet = memory();
+dropLock(quiet);
+readLock(quiet);
+assert.equal(quiet.writes, 0);
+assert.equal(readLock(broken), null);
+assert.doesNotThrow(() => saveLock({ profile: "k", until: 0 }, broken));
+assert.doesNotThrow(() => dropLock(broken));
 
 console.log("profile ok");
