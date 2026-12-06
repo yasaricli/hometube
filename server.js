@@ -10,6 +10,7 @@ import { startQueue, enqueue, cancel, progress, stopRunning, wakeWaiting, resume
 import { startSync, followChannel, checkChannel } from "./lib/sync.js";
 import { startCleanup, runCleanup, storage } from "./lib/cleanup.js";
 import { videoIdOf, channelShortsOf, watchUrl, probe, videoFields, channelInfo, channelVideos, isBotCheck, isMembersOnly } from "./lib/youtube.js";
+import { startProfiles } from "./lib/profiles.js";
 
 const dev = process.argv.includes("--dev");
 const app = next({ dev });
@@ -165,8 +166,9 @@ async function addChannelShorts({ url, category }) {
   );
   if (!channel.avatar) avatarQueue.push(channel);
   const res = await queueUploads(channel, listed.videos, { category, shorts: true });
-  if (!res.ids.length) return { error: "All of this channel's Shorts are already in your library." };
-  return res;
+  // channel: so profiles (lib/profileGate.js) can give a profile the Shorts another one saved
+  if (!res.ids.length) return { error: "All of this channel's Shorts are already in your library.", channel: String(channel._id) };
+  return { ...res, channel: String(channel._id) };
 }
 
 // Adds the uploads that aren't saved yet to the queue; details are read when each one's turn comes.
@@ -233,7 +235,7 @@ const avatarQueue = {
 };
 
 function wire(io) {
-  const broadcast = async () => io.emit("library", await library());
+  const broadcast = profiles.broadcast || (async () => io.emit("library", await library()));
 
   io.on("connection", (socket) => {
     socket.on("library", async (ack) => ack(await library()));
@@ -383,11 +385,12 @@ const server = createServer((req, res) => {
   handle(req, res);
 });
 const io = new Server(server);
+const profiles = startProfiles(io, { library, queueUploads, removeVideo });
 const broadcast = wire(io);
 const changed = () => broadcast().catch((err) => console.error("broadcast failed", err));
 avatarQueue.onSaved = changed;
 await startQueue(io, changed);
-startSync({ queueUploads, enqueue, changed });
+startSync({ queueUploads: profiles.queueUploads || queueUploads, enqueue, changed });
 startCleanup(removeVideo, changed);
 // channels saved before avatars existed, or whose avatar failed last time
 (await Channel.find({ avatar: { $ne: true } }).lean()).forEach((c) => avatarQueue.push(c));

@@ -5,11 +5,15 @@ import { useState } from "react";
 // Components
 import AddVideoDialog from "@/components/AddVideoDialog";
 import AppShell from "@/components/AppShell";
+import GrownUp from "@/components/GrownUp";
 import { LogoMark } from "@/components/Logo";
 import VideoGrid from "@/components/VideoGrid";
 
 // Partials
 import CategoryChips from "./partials/CategoryChips";
+
+// Hooks
+import { useKids } from "@/hooks/useKids";
 
 // Store
 import useLibraryStore from "@/store/useLibraryStore";
@@ -25,6 +29,7 @@ import Styles from "./styles.module.scss";
 const Home = () => {
   const { videos, channels, loaded } = useLibraryStore();
   const { query, category } = useUiStore();
+  const kids = useKids();
   // picked once per visit: "All" is mixed differently each time you come back, but holds still meanwhile
   const [seed] = useState(() => Math.floor(Math.random() * 2 ** 32));
   const channelName = (id) => channels.find((c) => c.id === id)?.name || "";
@@ -40,9 +45,20 @@ const Home = () => {
       {loaded && !videos.length && (
         <div className={Styles.empty}>
           <LogoMark size={72} />
-          <h2>Your library is empty</h2>
-          <p>Paste a YouTube link and HomeTube downloads the video to your server, so you can watch it any time, even offline.</p>
-          <AddVideoDialog label="Add your first video" primary />
+          {kids === "locked" ? (
+            <>
+              <h2>Nothing to watch here yet</h2>
+              <p>A grown-up can add videos to this profile with the parent lock in the profile menu.</p>
+            </>
+          ) : (
+            <>
+              <h2>Your library is empty</h2>
+              <p>Paste a YouTube link and HomeTube downloads the video to your server, so you can watch it any time, even offline.</p>
+            </>
+          )}
+          <GrownUp name="add">
+            <AddVideoDialog label="Add your first video" primary />
+          </GrownUp>
         </div>
       )}
 
